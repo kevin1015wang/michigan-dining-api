@@ -54,7 +54,8 @@ type Location struct {
 	// title. The name is the DiningHalls table key and is attached to every
 	// menu and food, so it must be unique: set it when two pages share a
 	// title (e.g. the Wolverine Village dining hall and its Blue Market are
-	// both titled "Wolverine Village").
+	// both titled "Wolverine Village"). The MEats app looks dining halls up
+	// by name, so the dining hall keeps "Wolverine Village".
 	Name string
 }
 
@@ -70,7 +71,7 @@ var Locations = []Location{
 	{URLPath: "dining-halls/north-quad", Group: DiningHallsGroup},
 	{URLPath: "dining-halls/south-quad", Group: DiningHallsGroup},
 	{URLPath: "dining-halls/twigs-at-oxford", Group: DiningHallsGroup},
-	{URLPath: "dining-halls/wolverine-village-dining-hall", Group: DiningHallsGroup, Name: "Wolverine Village Dining Hall"},
+	{URLPath: "dining-halls/wolverine-village-dining-hall", Group: DiningHallsGroup, Name: "Wolverine Village"},
 	{URLPath: "dining-halls/select-access/lawyers-club", Group: DiningHallsGroup},
 	{URLPath: "dining-halls/select-access/martha-cook", Group: DiningHallsGroup},
 	{URLPath: "cafes/berts-cafe", Group: CafesGroup},
@@ -83,7 +84,7 @@ var Locations = []Location{
 	{URLPath: "cafes/taubman-health-sciences-library", Group: CafesGroup},
 	{URLPath: "cafes/umma-cafe", Group: CafesGroup},
 	{URLPath: "markets/blue-market-and-cafe/mosher-jordan", Group: MarketsGroup},
-	{URLPath: "markets/blue-market-and-cafe/wolverine-village", Group: MarketsGroup},
+	{URLPath: "markets/blue-market-and-cafe/wolverine-village", Group: MarketsGroup, Name: "Blue Market and Cafe Wolverine Village"},
 	{URLPath: "markets/blue-market/bursley", Group: MarketsGroup},
 	{URLPath: "markets/blue-market/michigan-union", Group: MarketsGroup},
 	{URLPath: "markets/blue-market/munger", Group: MarketsGroup},
