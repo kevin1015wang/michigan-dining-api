@@ -50,6 +50,12 @@ const (
 type Location struct {
 	URLPath string
 	Group   string
+	// Name, when set, is used as the location's name instead of the page
+	// title. The name is the DiningHalls table key and is attached to every
+	// menu and food, so it must be unique: set it when two pages share a
+	// title (e.g. the Wolverine Village dining hall and its Blue Market are
+	// both titled "Wolverine Village").
+	Name string
 }
 
 // Locations lists every dining hall, cafe, and market with a menu page on
@@ -64,7 +70,7 @@ var Locations = []Location{
 	{URLPath: "dining-halls/north-quad", Group: DiningHallsGroup},
 	{URLPath: "dining-halls/south-quad", Group: DiningHallsGroup},
 	{URLPath: "dining-halls/twigs-at-oxford", Group: DiningHallsGroup},
-	{URLPath: "dining-halls/wolverine-village-dining-hall", Group: DiningHallsGroup},
+	{URLPath: "dining-halls/wolverine-village-dining-hall", Group: DiningHallsGroup, Name: "Wolverine Village Dining Hall"},
 	{URLPath: "dining-halls/select-access/lawyers-club", Group: DiningHallsGroup},
 	{URLPath: "dining-halls/select-access/martha-cook", Group: DiningHallsGroup},
 	{URLPath: "cafes/berts-cafe", Group: CafesGroup},
@@ -283,11 +289,13 @@ func (s *Scraper) FetchAll() (*pb.DiningHalls, []*pb.Menu, error) {
 
 	diningHalls := &pb.DiningHalls{}
 	menus := []*pb.Menu{}
+	usedNames := map[string]string{}
 
 	for i, loc := range Locations {
 		var name string
 		var building *pb.DiningHall_Building
 		dayHours := []*pb.DiningHall_DayHour{}
+		locMenus := []*pb.Menu{}
 
 		for d, day := range dates {
 			dateStr := date.FormatNoTime(day)
@@ -300,12 +308,15 @@ func (s *Scraper) FetchAll() (*pb.DiningHalls, []*pb.Menu, error) {
 			} else if pageName := strings.TrimSpace(strings.SplitN(doc.Find("title").First().Text(), "|", 2)[0]); pageName == "" {
 				glog.Warningf("Could not determine location name for %s, skipping this date", url)
 			} else {
+				if loc.Name != "" {
+					pageName = loc.Name
+				}
 				name = pageName
 				if building == nil {
 					building = parseBuilding(doc)
 				}
 				dayHours = append(dayHours, parseDayHours(doc, dateStr)...)
-				menus = append(menus, parseMenus(doc, pageName, loc.Group, dateStr, formattedDate)...)
+				locMenus = append(locMenus, parseMenus(doc, pageName, loc.Group, dateStr, formattedDate)...)
 			}
 
 			// Wait between requests so the fetch job behaves like a normal, slow
@@ -319,6 +330,15 @@ func (s *Scraper) FetchAll() (*pb.DiningHalls, []*pb.Menu, error) {
 			glog.Warningf("Could not determine location name for %s, skipping", loc.URLPath)
 			continue
 		}
+		// Names key the DiningHalls table, so a repeat would overwrite the
+		// earlier location (and break the batch write). Skip it loudly rather
+		// than corrupt data; give it a Name in Locations to fix.
+		if other, ok := usedNames[name]; ok {
+			glog.Errorf("Location name %q from %s is already used by %s; skipping it. Set Name for it in Locations.", name, loc.URLPath, other)
+			continue
+		}
+		usedNames[name] = loc.URLPath
+		menus = append(menus, locMenus...)
 		diningHalls.DiningHalls = append(diningHalls.DiningHalls, &pb.DiningHall{
 			Name:     name,
 			Campus:   loc.Group,
