@@ -2,6 +2,7 @@ package main
 
 import (
 	"flag"
+	"strings"
 	"sync"
 
 	"github.com/MichiganDiningAPI/api/mdining/mdiningscraper"
@@ -12,8 +13,24 @@ import (
 	"github.com/golang/protobuf/proto"
 )
 
+var only = flag.String("only", "", "Scrape only locations whose URL path contains this text (e.g. wolverine-village-dining-hall). Skips writing Foods, since food rows combine every location's matches and a partial run would drop the others.")
+
 func main() {
 	flag.Parse()
+
+	locations := mdiningscraper.Locations
+	if *only != "" {
+		locations = nil
+		for _, loc := range mdiningscraper.Locations {
+			if strings.Contains(loc.URLPath, *only) {
+				locations = append(locations, loc)
+			}
+		}
+		if len(locations) == 0 {
+			glog.Fatalf("No location URL path contains %q", *only)
+		}
+		glog.Infof("Scraping only %d location(s) matching %q", len(locations), *only)
+	}
 
 	scraper, err := mdiningscraper.New()
 	if err != nil {
@@ -24,7 +41,7 @@ func main() {
 	dynamoclient := dc.New()
 	dynamoclient.CreateTablesIfNotExists()
 
-	diningHalls, menus, err := scraper.FetchAll()
+	diningHalls, menus, err := scraper.FetchLocations(locations)
 	if err != nil {
 		glog.Fatalf("Failed to scrape dining halls and menus %s", err)
 	}
@@ -42,7 +59,9 @@ func main() {
 		wg.Done()
 	}()
 	foodsSlice, err := mdiningprocessing.MenusToFoods(&menusProtoSlice)
-	if err != nil {
+	if *only != "" {
+		glog.Infof("Skipping Foods write for a partial (-only) run")
+	} else if err != nil {
 		glog.Warningf("Could not convert menus to foods %s", err)
 	} else {
 		wg.Add(1)

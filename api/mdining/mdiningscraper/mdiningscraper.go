@@ -282,6 +282,11 @@ const numDaysToFetch = 7
 // DayHour per day scraped) plus every day's menus (one per location per
 // meal period per day).
 func (s *Scraper) FetchAll() (*pb.DiningHalls, []*pb.Menu, error) {
+	return s.FetchLocations(Locations)
+}
+
+// FetchLocations is FetchAll restricted to the given locations.
+func (s *Scraper) FetchLocations(locations []Location) (*pb.DiningHalls, []*pb.Menu, error) {
 	dates := make([]time.Time, numDaysToFetch)
 	for i := range dates {
 		dates[i] = date.Now().AddDate(0, 0, i)
@@ -291,7 +296,7 @@ func (s *Scraper) FetchAll() (*pb.DiningHalls, []*pb.Menu, error) {
 	menus := []*pb.Menu{}
 	usedNames := map[string]string{}
 
-	for i, loc := range Locations {
+	for i, loc := range locations {
 		var name string
 		var building *pb.DiningHall_Building
 		dayHours := []*pb.DiningHall_DayHour{}
@@ -321,7 +326,7 @@ func (s *Scraper) FetchAll() (*pb.DiningHalls, []*pb.Menu, error) {
 
 			// Wait between requests so the fetch job behaves like a normal, slow
 			// visitor rather than a scraping burst.
-			if i < len(Locations)-1 || d < len(dates)-1 {
+			if i < len(locations)-1 || d < len(dates)-1 {
 				time.Sleep(time.Duration(1500+rand.Intn(2000)) * time.Millisecond)
 			}
 		}
